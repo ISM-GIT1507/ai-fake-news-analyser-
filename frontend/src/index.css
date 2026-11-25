@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root, [data-theme="sage-light"] {
+  --bg-base: #F8FAF9;
+  --bg-panel: #FFFFFF;
+  --bg-panel-hover: #FFFFFF;
+  --border-panel: #E2E8F0;
+  --border-panel-hover: #86EFAC;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --input-bg: #FFFFFF;
+  --input-border: #CBD5E1;
+  --input-focus: #16A34A;
+  --brand-primary: #16A34A;
+  --brand-primary-hover: #15803D;
+  --brand-light: #F0FDF4;
+  --brand-border: #BBF7D0;
+  --brand-gradient: linear-gradient(135deg, #16A34A 0%, #15803D 100%);
+  --brand-shadow: rgba(22, 163, 74, 0.15);
+  --accent-color: #16A34A;
+}
+
+[data-theme="mint-light"] {
+  --bg-base: #F7FAF8;
+  --bg-panel: #FFFFFF;
+  --bg-panel-hover: #FFFFFF;
+  --border-panel: #E2E8F0;
+  --border-panel-hover: #6EE7B7;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --input-bg: #FFFFFF;
+  --input-border: #CBD5E1;
+  --input-focus: #059669;
+  --brand-primary: #059669;
+  --brand-primary-hover: #047857;
+  --brand-light: #ECFDF5;
+  --brand-border: #A7F3D0;
+  --brand-gradient: linear-gradient(135deg, #059669 0%, #047857 100%);
+  --brand-shadow: rgba(5, 150, 105, 0.15);
+  --accent-color: #059669;
+}
+
+[data-theme="forest-editorial"] {
+  --bg-base: #F9FAF8;
+  --bg-panel: #FFFFFF;
+  --bg-panel-hover: #FFFFFF;
+  --border-panel: #E5E7EB;
+  --border-panel-hover: #4ADE80;
+  --text-main: #111827;
+  --text-muted: #4B5563;
+  --input-bg: #FFFFFF;
+  --input-border: #D1D5DB;
+  --input-focus: #15803D;
+  --brand-primary: #15803D;
+  --brand-primary-hover: #166534;
+  --brand-light: #F0FDF4;
+  --brand-border: #86EFAC;
+  --brand-gradient: linear-gradient(135deg, #15803D 0%, #166534 100%);
+  --brand-shadow: rgba(21, 128, 61, 0.15);
+  --accent-color: #15803D;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Crisp Clean Panel Styles - Zero Neon, Zero Glow */
+.glass-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.03);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.glass-panel-hover:hover {
+  border-color: var(--border-panel-hover);
+  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  transform: translateY(-1px);
+}
+
+.glass-input {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--text-main);
+  transition: all 0.2s ease;
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: var(--input-focus);
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+/* Clean Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1F5F3;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
