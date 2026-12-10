@@ -1,6 +1,7 @@
 import re
 import html
 import datetime
+import urllib.parse
 import xml.etree.ElementTree as ET
 import httpx
 from typing import List, Dict, Any, Optional
@@ -156,28 +157,140 @@ class LiveNewsService:
         }
 
     async def search_live_wikipedia(self, query: str) -> Optional[Dict[str, Any]]:
-        """Live search Wikipedia API for real-life entity information."""
-        words = [w for w in re.findall(r'\b[A-Za-z0-9_-]+\b', query) if len(w) > 2 and w.lower() not in ("what", "that", "this", "with", "from", "they", "have", "been", "fake", "news", "true", "hoax")]
+        """Live search Wikipedia API in relevance order and fetch full intro extract."""
+        stop = {
+            "what", "that", "this", "with", "from", "they", "have", "been", "fake", "news",
+            "true", "hoax", "about", "where", "when", "which", "does", "good", "bad", "for",
+            "are", "how", "why", "who", "tell", "explain", "check", "verify", "mean", "meaning"
+        }
+        words = [w for w in re.findall(r'\b[A-Za-z0-9_-]+\b', query) if len(w) > 2 and w.lower() not in stop]
         if not words:
             return None
 
-        search_term = " ".join(words[:4])
-        url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={search_term}&utf8=&format=json"
+        search_term = " ".join(words[:5])
+        search_url = (
+            "https://en.wikipedia.org/w/api.php?action=query&list=search"
+            f"&srsearch={urllib.parse.quote(search_term)}&srlimit=3&utf8=&format=json"
+        )
 
         try:
-            async with httpx.AsyncClient(timeout=4.0) as client:
-                resp = await client.get(url, headers={"User-Agent": "TruthLens/1.0 (academic research)"})
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(search_url, headers={"User-Agent": "TruthLens/2.0 (academic research)"})
+                if resp.status_code != 200:
+                    return None
+                search_results = resp.json().get("query", {}).get("search", [])
+                if not search_results:
+                    return None
+
+                top = search_results[0]
+                page_id = top.get("pageid")
+                title = top.get("title", "")
+                clean_snippet = clean_html(top.get("snippet", ""))
+
+                # Fetch clean intro extract for the top relevance-ranked page
+                summary_text = clean_snippet
+                page_url = f"https://en.wikipedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}"
+                if page_id:
+                    extract_url = (
+                        f"https://en.wikipedia.org/w/api.php?action=query&pageids={page_id}"
+                        "&prop=extracts|info&exintro=1&explaintext=1&inprop=url&format=json"
+                    )
+                    ext_resp = await client.get(extract_url, headers={"User-Agent": "TruthLens/2.0 (academic research)"})
+                    if ext_resp.status_code == 200:
+                        page_obj = ext_resp.json().get("query", {}).get("pages", {}).get(str(page_id), {})
+                        extract = (page_obj.get("extract") or "").strip()
+                        if extract:
+                            summary_text = extract[:550] + ("..." if len(extract) > 550 else "")
+                        if page_obj.get("fullurl"):
+                            page_url = page_obj["fullurl"]
+
+                return {
+                    "title": title,
+                    "snippet": summary_text,
+                    "source_url": page_url,
+                    "publisher": "Wikipedia Knowledge Archive"
+                }
+        except Exception:
+            pass
+        return None
+
+    async def search_live_bing_news(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
+        """Search live real-world news via Bing News RSS for any topic, question, or headline."""
+        clean_q = query.strip()
+        if len(clean_q) < 3:
+            return []
+
+        url = f"https://www.bing.com/news/search?q={urllib.parse.quote(clean_q[:180])}&format=rss"
+        results: List[Dict[str, Any]] = []
+        try:
+            async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
+                resp = await client.get(
+                    url,
+                    headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"}
+                )
+                if resp.status_code != 200 or "<item>" not in resp.text:
+                    return []
+
+                root = ET.fromstring(resp.text)
+                for item in root.findall(".//item")[:limit]:
+                    title_el = item.find("title")
+                    desc_el = item.find("description")
+                    link_el = item.find("link")
+                    pub_el = item.find("pubDate")
+
+                    # Bing RSS includes <News:Source> or <news:Source>
+                    publisher = "Live News Wire"
+                    for child in item:
+                        if child.tag.lower().endswith("source") and child.text:
+                            publisher = child.text.strip()
+                            break
+
+                    if title_el is None or not title_el.text:
+                        continue
+
+                    title = clean_html(title_el.text)
+                    summary = clean_html(desc_el.text) if desc_el is not None else title
+                    link = link_el.text.strip() if link_el is not None and link_el.text else None
+                    pub_raw = pub_el.text.strip() if pub_el is not None and pub_el.text else ""
+                    try:
+                        dt = datetime.datetime.strptime(pub_raw[:16], "%a, %d %b %Y")
+                        date_str = dt.strftime("%b %d, %Y")
+                    except Exception:
+                        date_str = pub_raw[:25] or "Recent"
+
+                    results.append({
+                        "title": title,
+                        "summary": summary[:320] + ("..." if len(summary) > 320 else ""),
+                        "publisher": publisher,
+                        "source_url": link,
+                        "published_at": date_str
+                    })
+        except Exception:
+            pass
+        return results
+
+    async def search_duckduckgo_instant(self, query: str) -> Optional[Dict[str, Any]]:
+        """Fetch instant factual answers and entity summaries from DuckDuckGo."""
+        clean_q = query.strip()
+        if len(clean_q) < 2:
+            return None
+
+        url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(clean_q[:160])}&format=json&no_html=1&skip_disambig=1"
+        try:
+            async with httpx.AsyncClient(timeout=4.5) as client:
+                resp = await client.get(url, headers={"User-Agent": "TruthLens/2.0"})
                 if resp.status_code == 200:
                     data = resp.json()
-                    search_results = data.get("query", {}).get("search", [])
-                    if search_results:
-                        top = search_results[0]
-                        clean_snippet = clean_html(top.get("snippet", ""))
+                    abstract = (data.get("AbstractText") or "").strip()
+                    heading = (data.get("Heading") or "").strip()
+                    source_url = (data.get("AbstractURL") or "").strip() or None
+                    source_name = (data.get("AbstractSource") or "DuckDuckGo Instant Knowledge").strip()
+                    if abstract and len(abstract) > 25:
                         return {
-                            "title": top.get("title"),
-                            "snippet": clean_snippet,
-                            "source_url": f"https://en.wikipedia.org/wiki/{urllib.parse.quote(top.get('title'))}" if 'urllib' in globals() else f"https://en.wikipedia.org/wiki/{top.get('title')}",
-                            "publisher": "Wikipedia Encyclopedic Archive"
+                            "title": heading or clean_q,
+                            "summary": abstract[:500] + ("..." if len(abstract) > 500 else ""),
+                            "source_url": source_url,
+                            "publisher": source_name
                         }
         except Exception:
             pass

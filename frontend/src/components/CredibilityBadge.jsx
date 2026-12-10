@@ -18,6 +18,11 @@ export const CredibilityBadge = ({ classification, size = 'md' }) => {
       icon: CheckCircle2,
       dot: 'bg-emerald-600',
     },
+    'LIVE INFORMATION & ANALYSIS': {
+      bg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      icon: CheckCircle2,
+      dot: 'bg-emerald-600',
+    },
     'Potentially Misleading': {
       bg: 'bg-amber-50 text-amber-800 border-amber-200',
       icon: AlertTriangle,

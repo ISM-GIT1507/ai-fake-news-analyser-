@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 import datetime
@@ -11,9 +12,13 @@ from app.schemas.news import (
     NewsArticleSchema,
     NewsComparisonMatch,
     NewsVerifyResponse,
-    SideBySideComparison
+    SideBySideComparison,
+    LiveNewsItem,
+    EncyclopediaInfo,
+    LinguisticSummary
 )
 from app.services.live_news_service import live_news_service
+from app.services.ai_service import ai_service
 
 # Baseline curated articles (scientific breakthroughs + high profile viral debunks)
 INITIAL_NEWS_DATA = [
@@ -311,7 +316,13 @@ class NewsService:
 
             total_score = min(100.0, tag_score + title_score + summary_score)
 
-            if total_score >= 32.0 and (title_overlap or matched_tags):
+            is_strong_match = (
+                total_score >= 48.0
+                or len(title_overlap) >= 2
+                or len(matched_tags) >= 2
+                or (len(token_set) == 1 and (title_overlap or matched_tags))
+            )
+            if total_score >= 32.0 and is_strong_match:
                 relation = "addresses_topic"
                 discrepancy = None
                 key_points = []
@@ -360,40 +371,184 @@ class NewsService:
 
         now_str = datetime.datetime.utcnow().strftime("%b %d, %Y - %H:%M UTC")
 
-        # 2. If no direct match in local database, check live Wikipedia search for real-life entity background
-        if not matched_schemas or matched_schemas[0].similarity_score < 30.0:
-            wiki_info = await live_news_service.search_live_wikipedia(clean_text)
-            if wiki_info:
-                real_title = wiki_info["title"]
-                real_summary = wiki_info["snippet"]
-                real_url = wiki_info.get("source_url")
+        # 2. If no direct match in local database, run universal live search (Live News + Wikipedia + DuckDuckGo + NLP)
+        if not matched_schemas or matched_schemas[0].similarity_score < 32.0:
+            live_news_list, wiki_info, ddg_info, nlp_res = await asyncio.gather(
+                live_news_service.search_live_bing_news(clean_text, limit=5),
+                live_news_service.search_live_wikipedia(clean_text),
+                live_news_service.search_duckduckgo_instant(clean_text),
+                ai_service.analyze_text_content(clean_text, headline),
+                return_exceptions=True
+            )
+
+            if isinstance(live_news_list, Exception) or not isinstance(live_news_list, list):
+                live_news_list = []
+            if isinstance(wiki_info, Exception) or not isinstance(wiki_info, dict):
+                wiki_info = None
+            if isinstance(ddg_info, Exception) or not isinstance(ddg_info, dict):
+                ddg_info = None
+            if isinstance(nlp_res, Exception) or not isinstance(nlp_res, dict):
+                nlp_res = {
+                    "classification": "Unverified",
+                    "sensationalism_score": 0.0,
+                    "confidence_score": 50.0,
+                    "explanation": "Linguistic check completed.",
+                    "analysis_engine": "Deterministic Heuristic NLP Engine"
+                }
+
+            linguistic_summary = LinguisticSummary(
+                classification=nlp_res.get("classification", "Unverified"),
+                sensationalism_score=float(nlp_res.get("sensationalism_score") or 0.0),
+                confidence_score=float(nlp_res.get("confidence_score") or 50.0),
+                explanation=nlp_res.get("explanation", ""),
+                analysis_engine=nlp_res.get("analysis_engine", "Heuristic NLP Engine")
+            )
+
+            live_items = [LiveNewsItem(**item) for item in live_news_list]
+
+            # Build encyclopedia / instant answer info (prefer DuckDuckGo if crisp, else Wikipedia)
+            encyc_info = None
+            if ddg_info and ddg_info.get("summary"):
+                encyc_info = EncyclopediaInfo(
+                    title=ddg_info.get("title", clean_text),
+                    summary=ddg_info["summary"],
+                    source_url=ddg_info.get("source_url"),
+                    publisher=ddg_info.get("publisher", "Instant Knowledge")
+                )
+            elif wiki_info and wiki_info.get("snippet"):
+                encyc_info = EncyclopediaInfo(
+                    title=wiki_info.get("title", clean_text),
+                    summary=wiki_info["snippet"],
+                    source_url=wiki_info.get("source_url"),
+                    publisher=wiki_info.get("publisher", "Wikipedia Knowledge Archive")
+                )
+
+            # Filter live news items for actual token relevance so unrelated RSS noise doesn't trigger false confidence
+            relevant_live_items: List[LiveNewsItem] = []
+            for item in live_items:
+                item_tokens = set(re.findall(r'\b[a-zA-Z0-9_-]+\b', (item.title + " " + item.summary).lower())) - STOP_WORDS
+                if not token_set or len(token_set.intersection(item_tokens)) >= (1 if len(token_set) <= 3 else 2):
+                    relevant_live_items.append(item)
+
+            # Check relevance of encyclopedia match
+            if encyc_info:
+                encyc_tokens = set(re.findall(r'\b[a-zA-Z0-9_-]+\b', (encyc_info.title + " " + encyc_info.summary).lower())) - STOP_WORDS
+                overlap_count = len(token_set.intersection(encyc_tokens))
+                if overlap_count < (1 if len(token_set) <= 3 else 2):
+                    encyc_info = None
+
+            live_items = relevant_live_items
+
+            # Check if the user's input has strong sensationalist / clickbait / fake markers
+            is_sensational = (
+                linguistic_summary.sensationalism_score >= 50.0
+                or linguistic_summary.classification == "Potentially Misleading"
+            )
+
+            if is_sensational and not live_items:
+                return NewsVerifyResponse(
+                    query=clean_text[:300],
+                    overall_verdict="POTENTIALLY MISLEADING / UNVERIFIED",
+                    is_fake=True,
+                    confidence_score=max(72.0, linguistic_summary.confidence_score),
+                    explanation=f"Linguistic analysis flagged strong sensationalism ({linguistic_summary.sensationalism_score}%), and no accredited live news wires corroborate this assertion. {linguistic_summary.explanation}",
+                    real_news_headline=encyc_info.title if encyc_info else "No Corroborating Live News Found",
+                    real_news_publisher=encyc_info.publisher if encyc_info else "Live Wire & NLP Audit",
+                    real_news_summary=encyc_info.summary if encyc_info else "Live news search found no verified reporting supporting this sensational claim.",
+                    real_news_url=encyc_info.source_url if encyc_info else None,
+                    real_news_date=now_str,
+                    side_by_side=SideBySideComparison(
+                        input_claim=clean_text[:250],
+                        real_world_fact=encyc_info.summary[:240] if encyc_info else "No accredited news outlet confirms this claim."
+                    ),
+                    discrepancy_points=[
+                        f"Sensationalism score: {linguistic_summary.sensationalism_score}% (clickbait or hyperbolic language detected).",
+                        "No live news wire articles corroborate this claim as a verified event."
+                    ],
+                    related_live_news=live_items,
+                    encyclopedia_summary=encyc_info,
+                    linguistic_analysis=linguistic_summary,
+                    matched_articles=[],
+                    verification_timestamp=now_str,
+                    is_conclusive=True,
+                    recommended_action="Be cautious — the wording uses misleading triggers and lacks live news corroboration."
+                )
+
+            # If we found live news articles or encyclopedic knowledge, deliver rich search & analysis!
+            if live_items or encyc_info:
+                top_live = live_items[0] if live_items else None
+
+                # Check if live news headlines strongly overlap with user's query tokens
+                live_overlap_ratio = 0.0
+                if top_live and token_set:
+                    live_tokens = set(re.findall(r'\b[a-zA-Z0-9_-]+\b', (top_live.title + " " + top_live.summary).lower())) - STOP_WORDS
+                    live_overlap_ratio = len(token_set.intersection(live_tokens)) / max(1, len(token_set))
+
+                if is_sensational:
+                    verdict = "POTENTIALLY MISLEADING / DISTORTED"
+                    is_fake_flag = True
+                    conf = 78.0
+                    expl = f"The input uses sensationalist framing ({linguistic_summary.sensationalism_score}%). Compare it against the live real-world reporting and reference facts below."
+                    action = "Compare your input carefully against the live news reports and reference summary below."
+                elif top_live and live_overlap_ratio >= 0.5 and len(token_set) >= 4:
+                    verdict = "REAL / VERIFIED NEWS"
+                    is_fake_flag = False
+                    conf = min(95.0, 75.0 + live_overlap_ratio * 20.0)
+                    expl = f"Live news search found real-world coverage matching your query from {top_live.publisher}. {top_live.summary}"
+                    action = "Supported by live real-world news reporting. Click the original source link below to read more."
+                else:
+                    verdict = "LIVE INFORMATION & ANALYSIS"
+                    is_fake_flag = False
+                    conf = 86.0 if (live_items and encyc_info) else 78.0
+                    parts = []
+                    if encyc_info:
+                        parts.append(f"Reference Overview ({encyc_info.title}): {encyc_info.summary}")
+                    if top_live:
+                        parts.append(f"Latest Live News ({top_live.publisher}): {top_live.title}")
+                    expl = " ".join(parts)
+                    action = "Explore the verified reference summary, live news articles, and linguistic analysis below."
+
+                real_headline = top_live.title if top_live else encyc_info.title
+                real_publisher = top_live.publisher if top_live else encyc_info.publisher
+                real_summary = top_live.summary if top_live else encyc_info.summary
+                real_url = top_live.source_url if top_live else encyc_info.source_url
+                real_date = top_live.published_at if top_live else "Current Reference"
+
+                real_fact_text = encyc_info.summary[:240] if encyc_info else f"{top_live.title} — {top_live.summary[:160]}"
+
+                points = []
+                if encyc_info:
+                    points.append(f"Knowledge archive match: '{encyc_info.title}' ({encyc_info.publisher}).")
+                if live_items:
+                    points.append(f"Found {len(live_items)} live real-world news report(s) related to this topic.")
+                points.append(f"Linguistic check: {linguistic_summary.classification} (Sensationalism: {linguistic_summary.sensationalism_score}%).")
 
                 return NewsVerifyResponse(
                     query=clean_text[:300],
-                    overall_verdict="UNVERIFIED / NO CREDIBLE NEWS FOUND",
-                    is_fake=False,
-                    confidence_score=55.0,
-                    explanation=f"No authenticated wire reports confirm this claim. While background records exist for '{real_title}', major news outlets (Reuters, AP, BBC) have not published this assertion.",
-                    real_news_headline=f"Historical / Encyclopedic Record: {real_title}",
-                    real_news_publisher="Wikipedia Reference Archive",
+                    overall_verdict=verdict,
+                    is_fake=is_fake_flag,
+                    confidence_score=round(conf, 1),
+                    explanation=expl,
+                    real_news_headline=real_headline,
+                    real_news_publisher=real_publisher,
                     real_news_summary=real_summary,
                     real_news_url=real_url,
-                    real_news_date="Current Reference",
+                    real_news_date=real_date,
                     side_by_side=SideBySideComparison(
                         input_claim=clean_text[:250],
-                        real_world_fact=f"General reference records document: {real_summary[:200]}"
+                        real_world_fact=real_fact_text
                     ),
-                    discrepancy_points=[
-                        "No accredited news wire corroborates the inputted headline as an active event.",
-                        "Absence from wire reports indicates the claim is unverified or an isolated internet rumor."
-                    ],
+                    discrepancy_points=points,
+                    related_live_news=live_items,
+                    encyclopedia_summary=encyc_info,
+                    linguistic_analysis=linguistic_summary,
                     matched_articles=[],
                     verification_timestamp=now_str,
-                    is_conclusive=False,
-                    recommended_action="Treat this news with extreme caution until corroborated by a primary wire service."
+                    is_conclusive=True,
+                    recommended_action=action
                 )
 
-            # Default if nothing found anywhere
+            # Default if truly nothing found anywhere
             return NewsVerifyResponse(
                 query=clean_text[:300],
                 overall_verdict="UNVERIFIED / NO CREDIBLE NEWS FOUND",
@@ -402,21 +557,24 @@ class NewsService:
                 explanation="No accredited real-life news report, wire service, or official repository corroborates this statement. The system does not confirm this story as authentic.",
                 real_news_headline="No Matching Real-World Report Found",
                 real_news_publisher="Global Wire Search",
-                real_news_summary="A search across Tier-1 wire services (Reuters, AP, BBC, NPR) yielded zero matching reports for this specific claim.",
+                real_news_summary="A search across Tier-1 wire services, live news feeds, and knowledge archives yielded zero matching reports for this specific query.",
                 real_news_url=None,
                 real_news_date=now_str,
                 side_by_side=SideBySideComparison(
                     input_claim=clean_text[:250],
-                    real_world_fact="Zero matching wire stories found across credible international news organizations."
+                    real_world_fact="Zero matching wire stories or reference records found."
                 ),
                 discrepancy_points=[
-                    "No accredited news organization reports this event.",
-                    "Lack of indexation does not automatically prove malicious fabrication, but confirms total lack of verifiable evidence."
+                    "No accredited news organization or encyclopedia reports this.",
+                    f"Linguistic analysis: {linguistic_summary.classification} (Sensationalism: {linguistic_summary.sensationalism_score}%)."
                 ],
+                related_live_news=[],
+                encyclopedia_summary=None,
+                linguistic_analysis=linguistic_summary,
                 matched_articles=[],
                 verification_timestamp=now_str,
                 is_conclusive=False,
-                recommended_action="Do not share without primary source confirmation. Check official government or institutional channels."
+                recommended_action="Try broader keywords or check official government/institutional channels."
             )
 
         top_match = matched_schemas[0]

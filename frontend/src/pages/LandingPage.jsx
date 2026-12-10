@@ -31,6 +31,16 @@ export const LandingPage = () => {
 
   const samplePresets = [
     {
+      badge: "🔍 EASY INFO",
+      label: "Coffee & Health",
+      text: "is coffee good for health"
+    },
+    {
+      badge: "🌐 TOPIC SEARCH",
+      label: "Solar Eclipse",
+      text: "solar eclipse"
+    },
+    {
       badge: "❌ FAKE HOAX",
       label: "Cancer Herb Cure",
       text: "Viral claim: Secret Andean herb completely cures all stage 4 cancers in 24 hours but Big Pharma suppressed it"
@@ -49,16 +59,6 @@ export const LandingPage = () => {
       badge: "✅ REAL NEWS",
       label: "JWST Exoplanet",
       text: "James Webb telescope confirms methane and carbon dioxide in atmosphere of exoplanet K2-18b"
-    },
-    {
-      badge: "❌ FAKE HOAX",
-      label: "Banking Blackout",
-      text: "Global banking grid shutting down for 72 hours to force mandatory biometric digital ID"
-    },
-    {
-      badge: "✅ REAL NEWS",
-      label: "EU AI Regulation",
-      text: "European Union enacts mandatory watermarking and cryptographic provenance for generative AI"
     }
   ];
 
@@ -209,12 +209,12 @@ export const LandingPage = () => {
         </div>
 
         <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-          Check any news against real-life reporting{' '}
-          <span className="text-emerald-700">to see if it's real or fake.</span>
+          Search &amp; analyse anything{' '}
+          <span className="text-emerald-700">against real-world facts &amp; news.</span>
         </h1>
 
         <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto font-normal leading-relaxed">
-          Paste any headline or claim. We compare it against authenticated real-world wire reports from BBC, Reuters, Associated Press, NASA, and WHO — showing you exactly what the real news is and whether your input is fake or true.
+          Ask any simple question, search any topic, or paste a news headline or viral claim. We search live news wires, verified encyclopedias, and fact-check archives to give you the real facts and tell if a claim is true or fake.
         </p>
       </section>
 
@@ -225,11 +225,11 @@ export const LandingPage = () => {
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-emerald-600" />
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                News Reality Checker & Factual Comparison Studio
+                Universal Search &amp; Fact-Analysis Engine
               </h2>
             </div>
             <span className="text-[11px] font-medium text-slate-500">
-              Live Wire & Fact Matching
+              Live Web, Encyclopedia &amp; NLP Analysis
             </span>
           </div>
 
@@ -240,15 +240,15 @@ export const LandingPage = () => {
                 rows={3}
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
-                placeholder="Paste any news headline, breaking social post, or viral claim to compare with real news..."
+                placeholder="Search or analyse anything — ask an easy question ('is coffee good for health'), enter any topic ('solar eclipse'), or paste a news headline/claim..."
                 className="w-full bg-slate-50/70 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all resize-none shadow-inner"
               />
             </div>
 
-            {/* Quick Test Presets (Contrasting Fake vs Real) */}
+            {/* Quick Test Presets (Contrasting Easy Info, Topics, Fake vs Real) */}
             <div className="space-y-1.5">
               <span className="text-[11px] font-semibold text-slate-500 block">
-                Click a sample news claim to test real vs. fake comparison:
+                Try searching easy info, topics, or fake vs. real news:
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {samplePresets.map((preset, idx) => (
@@ -258,7 +258,13 @@ export const LandingPage = () => {
                     onClick={() => handlePresetClick(preset.text)}
                     className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 text-[11px] font-medium text-slate-700 transition-colors flex items-center gap-1.5"
                   >
-                    <span className={`text-[10px] font-bold px-1 rounded ${preset.badge.includes('FAKE') ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                    <span className={`text-[10px] font-bold px-1 rounded ${
+                      preset.badge.includes('FAKE')
+                        ? 'bg-rose-100 text-rose-800'
+                        : preset.badge.includes('REAL')
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-sky-100 text-sky-800'
+                    }`}>
                       {preset.badge}
                     </span>
                     <span>{preset.label}</span>
@@ -270,7 +276,7 @@ export const LandingPage = () => {
             {/* Submit Bar */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
               <span className="text-[11px] text-slate-400">
-                Queries real wire reports from BBC, Reuters, AP, and official archives.
+                Searches live news wires, Wikipedia, instant knowledge, and NLP credibility signals.
               </span>
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 {queryInput && (
@@ -293,12 +299,12 @@ export const LandingPage = () => {
                   {isVerifying ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Comparing With Real News...</span>
+                      <span>Searching &amp; Analysing...</span>
                     </>
                   ) : (
                     <>
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Check Real vs. Fake</span>
+                      <Search className="w-3.5 h-3.5" />
+                      <span>Search &amp; Analyse</span>
                     </>
                   )}
                 </button>
@@ -326,7 +332,7 @@ export const LandingPage = () => {
               <div className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm ${
                 verificationResult.is_fake
                   ? 'bg-rose-50/70 border-rose-300 text-rose-950'
-                  : verificationResult.overall_verdict.includes('REAL')
+                  : (verificationResult.overall_verdict.includes('REAL') || verificationResult.overall_verdict.includes('LIVE INFORMATION'))
                   ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
                   : 'bg-slate-50 border-slate-300 text-slate-900'
               }`}>
@@ -334,13 +340,13 @@ export const LandingPage = () => {
                   <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm ${
                     verificationResult.is_fake
                       ? 'bg-rose-600'
-                      : verificationResult.overall_verdict.includes('REAL')
+                      : (verificationResult.overall_verdict.includes('REAL') || verificationResult.overall_verdict.includes('LIVE INFORMATION'))
                       ? 'bg-emerald-600'
                       : 'bg-slate-600'
                   }`}>
                     {verificationResult.is_fake ? (
                       <XCircle className="w-7 h-7" />
-                    ) : verificationResult.overall_verdict.includes('REAL') ? (
+                    ) : (verificationResult.overall_verdict.includes('REAL') || verificationResult.overall_verdict.includes('LIVE INFORMATION')) ? (
                       <CheckCircle2 className="w-7 h-7" />
                     ) : (
                       <HelpCircle className="w-7 h-7" />
@@ -349,18 +355,22 @@ export const LandingPage = () => {
 
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider block opacity-75">
-                      Factual Authenticity Verdict
+                      Search &amp; Authenticity Verdict
                     </span>
                     <h3 className="text-lg sm:text-xl font-extrabold tracking-tight">
                       {verificationResult.is_fake
                         ? '🚨 FAKE NEWS / FABRICATED CLAIM'
+                        : verificationResult.overall_verdict.includes('LIVE INFORMATION')
+                        ? '🔍 LIVE INFORMATION & ANALYSIS'
                         : verificationResult.overall_verdict.includes('REAL')
                         ? '✅ REAL & VERIFIED NEWS'
                         : '⚠️ UNVERIFIED / NO CREDIBLE RECORD'}
                     </h3>
                     <p className="text-xs font-medium opacity-90 mt-0.5">
                       {verificationResult.is_fake
-                        ? 'The inputted news contradicts authenticated wire reporting or is a documented hoax.'
+                        ? 'The inputted news contradicts authenticated wire reporting or uses misleading sensationalism.'
+                        : verificationResult.overall_verdict.includes('LIVE INFORMATION')
+                        ? 'Found real-world reference information and live news coverage for your query.'
                         : verificationResult.overall_verdict.includes('REAL')
                         ? 'The inputted news aligns with verified reports published by accredited journalists.'
                         : 'No accredited news wire or primary agency has corroborated this story.'}
@@ -497,6 +507,105 @@ export const LandingPage = () => {
                       <strong>Verdict Guidance:</strong> {verificationResult.recommended_action}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* 5. Encyclopedia & Knowledge Summary (for easy info / general topics) */}
+              {verificationResult.encyclopedia_summary && (
+                <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <div className="flex items-center gap-2">
+                      <BookOpen className="w-4 h-4 text-emerald-700" />
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                        Knowledge &amp; Reference Summary: {verificationResult.encyclopedia_summary.title}
+                      </h4>
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                      {verificationResult.encyclopedia_summary.publisher}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    {verificationResult.encyclopedia_summary.summary}
+                  </p>
+                  {verificationResult.encyclopedia_summary.source_url && (
+                    <a
+                      href={verificationResult.encyclopedia_summary.source_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline pt-1"
+                    >
+                      <span>Read Full Reference Article</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* 6. Live Real-World News Results */}
+              {verificationResult.related_live_news && verificationResult.related_live_news.length > 0 && (
+                <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-emerald-700" />
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                        Live Real-World News Coverage ({verificationResult.related_live_news.length} Results)
+                      </h4>
+                    </div>
+                    <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                      Live Wire Search
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {verificationResult.related_live_news.map((item, idx) => (
+                      <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-emerald-300 transition-colors space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                          <span className="font-bold text-emerald-800">{item.publisher}</span>
+                          <span>{item.published_at || 'Recent'}</span>
+                        </div>
+                        <h5 className="text-xs font-bold text-slate-900 leading-snug">{item.title}</h5>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">{item.summary}</p>
+                        {item.source_url && (
+                          <a
+                            href={item.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline pt-0.5"
+                          >
+                            <span>Open Article</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 7. Linguistic & Credibility Analysis */}
+              {verificationResult.linguistic_analysis && (
+                <div className="p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">
+                      AI / NLP Linguistic Tone Check ({verificationResult.linguistic_analysis.analysis_engine})
+                    </span>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      {verificationResult.linguistic_analysis.explanation}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-center">
+                      <span className="text-[10px] text-slate-400 block">Sensationalism</span>
+                      <span className="text-xs font-bold text-slate-900">
+                        {verificationResult.linguistic_analysis.sensationalism_score}%
+                      </span>
+                    </div>
+                    <div className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-center">
+                      <span className="text-[10px] text-slate-400 block">Tone</span>
+                      <span className="text-xs font-bold text-emerald-700">
+                        {verificationResult.linguistic_analysis.classification}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 

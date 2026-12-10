@@ -42,9 +42,29 @@ class SideBySideComparison(BaseModel):
     input_claim: str
     real_world_fact: str
 
+class LiveNewsItem(BaseModel):
+    title: str
+    summary: str
+    publisher: str
+    source_url: Optional[str] = None
+    published_at: Optional[str] = None
+
+class EncyclopediaInfo(BaseModel):
+    title: str
+    summary: str
+    source_url: Optional[str] = None
+    publisher: str = "Wikipedia & Knowledge Archive"
+
+class LinguisticSummary(BaseModel):
+    classification: str
+    sensationalism_score: float
+    confidence_score: float
+    explanation: str
+    analysis_engine: str
+
 class NewsVerifyResponse(BaseModel):
     query: str
-    overall_verdict: str  # "FAKE NEWS / DEBUNKED HOAX", "REAL / VERIFIED NEWS", "POTENTIALLY MISLEADING", "UNVERIFIED / NO CREDIBLE RECORD"
+    overall_verdict: str  # "FAKE NEWS / DEBUNKED HOAX", "REAL / VERIFIED NEWS", "LIVE INFORMATION & ANALYSIS", "POTENTIALLY MISLEADING", "UNVERIFIED / NO CREDIBLE NEWS FOUND"
     is_fake: bool
     confidence_score: float
     explanation: str
@@ -59,6 +79,11 @@ class NewsVerifyResponse(BaseModel):
     # Side-by-side comparison
     side_by_side: Optional[SideBySideComparison] = None
     discrepancy_points: List[str] = []
+
+    # Universal search & analysis enrichments
+    related_live_news: List[LiveNewsItem] = []
+    encyclopedia_summary: Optional[EncyclopediaInfo] = None
+    linguistic_analysis: Optional[LinguisticSummary] = None
 
     matched_articles: List[NewsComparisonMatch] = []
     verification_timestamp: str
