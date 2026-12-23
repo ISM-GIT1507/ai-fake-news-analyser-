@@ -6,6 +6,7 @@ import { ResultCard } from '../components/ResultCard';
 export const ImageAnalysisPage = () => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [context, setContext] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
@@ -54,6 +55,9 @@ export const ImageAnalysisPage = () => {
 
     const formData = new FormData();
     formData.append('file', selectedFile);
+    if (context.trim()) {
+      formData.append('context', context.trim());
+    }
 
     try {
       const data = await analysisAPI.analyzeImage(formData);
@@ -143,6 +147,19 @@ export const ImageAnalysisPage = () => {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-700">
+            Related Topic, Headline, or Keywords (Optional — finds the most relevant news &amp; articles for this photo)
+          </label>
+          <input
+            type="text"
+            value={context}
+            onChange={(e) => setContext(e.target.value)}
+            placeholder="e.g. solar eclipse over Texas, flooding in Mumbai, or paste the caption shared with this image..."
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+          />
         </div>
 
         <div className="flex justify-end pt-2 border-t border-slate-100">

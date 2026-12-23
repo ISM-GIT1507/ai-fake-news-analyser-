@@ -1,9 +1,11 @@
+import asyncio
 import httpx
 from bs4 import BeautifulSoup
 from typing import Dict, Any, Optional
 from app.utils.validators import validate_url_safe
 from app.services.ai_service import ai_service
 from app.services.fact_check_service import fact_check_service
+from app.services.live_news_service import live_news_service
 
 class TextService:
     """Handles text cleaning, URL scraping, and full pipeline analysis."""
@@ -64,13 +66,27 @@ class TextService:
         }
 
     async def analyze_text(self, text: str, headline: Optional[str] = None) -> Dict[str, Any]:
-        """Perform end-to-end text analysis with AI/NLP and fact check corroboration."""
+        """Perform end-to-end text analysis with AI/NLP, fact check corroboration, and most relevant live news retrieval."""
         # 1. Run AI / NLP Analysis
         ai_result = await ai_service.analyze_text_content(text, headline)
 
-        # 2. Extract top claim and corroborate with fact-checking engine
-        top_claim = headline if headline else (ai_result.get("claims", [{}])[0].get("claim", text[:120]))
-        fact_result = await fact_check_service.verify_claim(top_claim)
+        # 2. Extract top claim and run fact-check + live relevant news search in parallel
+        top_claim = headline if headline else (ai_result.get("claims", [{}])[0].get("claim", text[:140]))
+        search_query = headline.strip() if (headline and len(headline.strip()) >= 5) else top_claim[:160]
+
+        fact_result, related_res = await asyncio.gather(
+            fact_check_service.verify_claim(top_claim),
+            live_news_service.find_most_relevant_articles(search_query, limit=6),
+            return_exceptions=True
+        )
+
+        if isinstance(fact_result, Exception) or not isinstance(fact_result, dict):
+            fact_result = {"sources": [], "is_conclusive": False, "stance": "neutral", "confidence_score": 50.0, "explanation": ""}
+        if isinstance(related_res, Exception) or not isinstance(related_res, dict):
+            related_res = {"articles": [], "encyclopedia": None}
+
+        related_articles = related_res.get("articles", [])
+        encyclopedia_summary = related_res.get("encyclopedia")
 
         # 3. Consolidate Evidence items
         evidence_items = []
@@ -109,7 +125,9 @@ class TextService:
             "metadata": {
                 "engine": ai_result.get("analysis_engine", "NLP Heuristics"),
                 "is_demo": ai_result.get("is_demo", True),
-                "demo_notice": ai_result.get("demo_notice", "")
+                "demo_notice": ai_result.get("demo_notice", ""),
+                "related_articles": related_articles,
+                "encyclopedia_summary": encyclopedia_summary
             }
         }
 

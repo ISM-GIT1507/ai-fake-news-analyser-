@@ -296,4 +296,87 @@ class LiveNewsService:
             pass
         return None
 
+    async def find_most_relevant_articles(
+        self,
+        query: str,
+        limit: int = 5
+    ) -> Dict[str, Any]:
+        """
+        Search live news wires, Wikipedia, and DuckDuckGo for any query,
+        then rank articles by keyword relevance so the most relevant appear first.
+        """
+        import asyncio
+        clean_q = re.sub(r'\s+', ' ', (query or '').strip())
+        if len(clean_q) < 3:
+            return {"articles": [], "encyclopedia": None}
+
+        stop = {
+            "about", "above", "after", "again", "against", "all", "and", "any", "are", "because",
+            "been", "before", "being", "below", "between", "both", "but", "can", "did", "does",
+            "doing", "down", "during", "each", "few", "for", "from", "further", "had", "has",
+            "have", "having", "her", "here", "hers", "herself", "him", "himself", "his", "how",
+            "into", "its", "itself", "just", "more", "most", "nor", "not", "now", "off", "once",
+            "only", "other", "our", "ours", "ourselves", "out", "over", "own", "same", "she",
+            "should", "some", "such", "than", "that", "the", "their", "theirs", "them",
+            "themselves", "then", "there", "these", "they", "this", "those", "through", "too",
+            "under", "until", "very", "was", "were", "what", "when", "where", "which", "while",
+            "who", "whom", "why", "will", "with", "would", "you", "your", "yours",
+            "img", "dsc", "screenshot", "photo", "image", "picture", "jpg", "jpeg", "png", "webp"
+        }
+
+        tokens = [
+            w for w in re.findall(r'\b[a-zA-Z0-9_-]+\b', clean_q.lower())
+            if len(w) > 2 and not w.isdigit() and w not in stop
+        ]
+        if not tokens:
+            return {"articles": [], "encyclopedia": None}
+
+        search_phrase = " ".join(tokens[:8])
+
+        live_list, wiki_info, ddg_info = await asyncio.gather(
+            self.search_live_bing_news(search_phrase, limit=10),
+            self.search_live_wikipedia(search_phrase),
+            self.search_duckduckgo_instant(search_phrase),
+            return_exceptions=True
+        )
+
+        if isinstance(live_list, Exception) or not isinstance(live_list, list):
+            live_list = []
+        if isinstance(wiki_info, Exception) or not isinstance(wiki_info, dict):
+            wiki_info = None
+        if isinstance(ddg_info, Exception) or not isinstance(ddg_info, dict):
+            ddg_info = None
+
+        token_set = set(tokens)
+        scored_articles = []
+        for idx, art in enumerate(live_list):
+            title_tokens = set(re.findall(r'\b[a-zA-Z0-9_-]+\b', (art.get("title") or "").lower())) - stop
+            sum_tokens = set(re.findall(r'\b[a-zA-Z0-9_-]+\b', (art.get("summary") or "").lower())) - stop
+            title_hits = len(token_set.intersection(title_tokens))
+            sum_hits = len(token_set.intersection(sum_tokens))
+            # Rank strongly by title matches, then summary matches, then original RSS relevance order
+            score = (title_hits * 10.0) + (sum_hits * 3.0) - (idx * 0.25)
+            scored_articles.append((score, title_hits + sum_hits, art))
+
+        scored_articles.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        top_articles = [item[2] for item in scored_articles[:limit]]
+
+        encyclopedia = None
+        if ddg_info and ddg_info.get("summary"):
+            encyclopedia = {
+                "title": ddg_info.get("title", clean_q),
+                "summary": ddg_info["summary"],
+                "source_url": ddg_info.get("source_url"),
+                "publisher": ddg_info.get("publisher", "Instant Knowledge")
+            }
+        elif wiki_info and wiki_info.get("snippet"):
+            encyclopedia = {
+                "title": wiki_info.get("title", clean_q),
+                "summary": wiki_info["snippet"],
+                "source_url": wiki_info.get("source_url"),
+                "publisher": wiki_info.get("publisher", "Wikipedia Knowledge Archive")
+            }
+
+        return {"articles": top_articles, "encyclopedia": encyclopedia}
+
 live_news_service = LiveNewsService()

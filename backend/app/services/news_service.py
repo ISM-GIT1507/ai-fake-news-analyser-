@@ -632,6 +632,17 @@ class NewsService:
             ]
             action = "Read the authentic real news report linked below to understand the full, accurate context."
 
+        # Also fetch most relevant live news & encyclopedia context for the query
+        related_res = {"articles": [], "encyclopedia": None}
+        try:
+            related_res = await live_news_service.find_most_relevant_articles(clean_text, limit=5)
+        except Exception:
+            pass
+
+        live_items = [LiveNewsItem(**item) for item in related_res.get("articles", [])]
+        encyc_raw = related_res.get("encyclopedia")
+        encyc_info = EncyclopediaInfo(**encyc_raw) if encyc_raw else None
+
         return NewsVerifyResponse(
             query=clean_text[:300],
             overall_verdict=verdict,
@@ -648,6 +659,8 @@ class NewsService:
                 real_world_fact=real_fact_desc
             ),
             discrepancy_points=discrepancies,
+            related_live_news=live_items,
+            encyclopedia_summary=encyc_info,
             matched_articles=matched_schemas,
             verification_timestamp=now_str,
             is_conclusive=True,

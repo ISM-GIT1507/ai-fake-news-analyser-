@@ -1,7 +1,8 @@
 import React from 'react';
 import { 
   ShieldCheck, AlertTriangle, ExternalLink, Info, CheckCircle2, 
-  XCircle, HelpCircle, Layers, Cpu, Calendar, Image as ImageIcon
+  XCircle, HelpCircle, Layers, Cpu, Calendar, Image as ImageIcon,
+  Globe, BookOpen
 } from 'lucide-react';
 import { CredibilityBadge } from './CredibilityBadge';
 
@@ -287,6 +288,82 @@ export const ResultCard = ({ result, onReset }) => {
               Forensic Note: {metadata.limitations}
             </p>
           )}
+        </div>
+      )}
+
+      {/* Knowledge & Reference Summary */}
+      {metadata && metadata.encyclopedia_summary && (
+        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2.5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-emerald-700" />
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                Background Knowledge: {metadata.encyclopedia_summary.title}
+              </h3>
+            </div>
+            <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+              {metadata.encyclopedia_summary.publisher}
+            </span>
+          </div>
+          <p className="text-xs text-slate-700 leading-relaxed">
+            {metadata.encyclopedia_summary.summary}
+          </p>
+          {metadata.encyclopedia_summary.source_url && (
+            <a
+              href={metadata.encyclopedia_summary.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline pt-1"
+            >
+              <span>Read Full Reference Article</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
+      )}
+
+      {/* Most Relevant & Related Real-World News & Articles */}
+      {metadata && metadata.related_articles && metadata.related_articles.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
+              <Globe className="w-4 h-4 text-emerald-600" />
+              Most Relevant &amp; Related News &amp; Articles ({metadata.related_articles.length})
+            </h3>
+            <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+              Live Relevance Ranked
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {metadata.related_articles.map((art, idx) => (
+              <div
+                key={idx}
+                className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/90 hover:border-emerald-300 transition-all space-y-2 flex flex-col justify-between"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                    <span className="font-bold text-emerald-800">{art.publisher}</span>
+                    <span>{art.published_at || 'Recent'}</span>
+                  </div>
+                  <h4 className="text-xs font-bold text-slate-900 leading-snug">{art.title}</h4>
+                  <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-3">{art.summary}</p>
+                </div>
+                {art.source_url && (
+                  <div className="pt-2 border-t border-slate-200/60">
+                    <a
+                      href={art.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
+                    >
+                      <span>Read Full Article</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
